@@ -1,0 +1,45 @@
+name: GA6 Night Chart Agent
+
+on:
+  schedule:
+    # Runs every 5 minutes (minimum interval supported by GitHub Actions)
+    - cron: "*/5 * * * *"
+  workflow_dispatch: # Lets you click "Run workflow" manually to test right now
+
+permissions:
+  contents: write
+
+jobs:
+  watch-and-solve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies & Chromium
+        run: |
+          pip install requests google-genai playwright
+          playwright install chromium --with-deps
+
+      - name: Restore logged-in browser state
+        env:
+          GA6_STATE_B64: ${{ secrets.GA6_STATE_B64 }}
+        run: echo "$GA6_STATE_B64" | base64 -d > state.json
+
+      - name: Run Night Chart Agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python night_agent.py
+
+      - name: Upload debug screenshots (if chart opened)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: submission-screenshots
+          path: "*.png"
+          if-no-files-found: ignore
